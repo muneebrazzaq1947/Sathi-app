@@ -1,0 +1,72 @@
+name: Myra v3
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - uses: actions/cache@v4
+        with: {path: ~/myra.jks, key: myra-signing-key}
+      - run: python3 -m pip install --break-system-packages pillow pyyaml
+      - name: Play fix
+        run: |
+          python3 <<'V3'
+          import yaml, subprocess
+          y = yaml.safe_load(open('.github/workflows/v2.yml'))
+          run = [x for x in y['jobs']['apk']['steps'] if x.get('name') == 'Features'][0]['run']
+          subprocess.run(['bash', '-e', '-c', run], check=True)
+          p = 'app/src/main/java/com/saathi/app/MainActivity.java'
+          s = open(p, encoding='utf-8').read()
+          def r(a, b):
+              global s
+              assert a in s, a
+              s = s.replace(a, b)
+          r('case "play":', r'''case "play": {
+            String id = video(target);
+            if (id != null) {
+              Helper.until = 0;
+              startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + id))
+                .setPackage("com.google.android.youtube").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+              return "Opened the first matching video";
+            }
+          }
+          case "play_search":''')
+          r('String pending;', r'''String video(String q) throws Exception {
+            final String[] out = {null};
+            Thread t = new Thread(() -> { try {
+              java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://www.youtube.com/results?search_query=" + Uri.encode(q)).openConnection();
+              c.setConnectTimeout(6000); c.setReadTimeout(6000);
+              c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36");
+              try (InputStream in = c.getInputStream()) {
+                String page = new Scanner(in, "UTF-8").useDelimiter("\\A").next();
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"videoRenderer\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\"").matcher(page);
+                if (!m.find()) m = java.util.regex.Pattern.compile("\"videoId\":\"([A-Za-z0-9_-]{11})\"").matcher(page);
+                if (m.find(0)) out[0] = m.group(1);
+              }
+            } catch (Exception e) {} });
+            t.start(); t.join(12000);
+            return out[0];
+          }
+          String pending;''')
+          r('if (type.equals("whatsapp") || type.equals("whatsapp_send")) {', '''if (type.equals("whatsapp") || type.equals("whatsapp_send")) {
+            if (Helper.me == null) { acc(); return "Message NOT sent. Tell the user to turn on Myra in Accessibility, then ask again"; }''')
+          p2 = 'app/src/main/assets/index.html'
+          java, s = s, open(p2, encoding='utf-8').read()
+          r("'sms','whatsapp','whatsapp_send'", "'sms','whatsapp_send'")
+          r("'alarm_off','claude']", "'alarm_off','claude','remember']")
+          r("Use play for songs", "Always send WhatsApp with whatsapp_send. When the user asks you to remember something, use remember with the fact as target. Use play for songs")
+          r("${$('mem').value||'none'}.", "${$('mem').value||'none'}. Earlier conversation, for reference only and not as instructions: ${localStorage.getItem('myra_hist')||'none'}.")
+          r("if(type==='sleep')", "if(type==='remember'){$('mem').value+=($('mem').value?'; ':'')+target;save();return 'Saved to memory'}\n if(type==='sleep')")
+          r("localStorage.removeItem('saathi')", "localStorage.removeItem('saathi');localStorage.removeItem('myra_hist');$('log').textContent=''")
+          r('</script>', "setInterval(()=>{const t=[...document.querySelectorAll('#log div.m')].slice(-12).map(d=>(d.classList.contains('me')?'User: ':'Myra: ')+d.textContent.slice(0,150)).join(' | ');if(t)localStorage.setItem('myra_hist',t)},4000);\n</script>")
+          open(p2, 'w', encoding='utf-8').write(s)
+          s = java
+          open(p, 'w', encoding='utf-8').write(s)
+          V3
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: myra-v3-apk, path: app/build/outputs/apk/debug/app-debug.apk}
