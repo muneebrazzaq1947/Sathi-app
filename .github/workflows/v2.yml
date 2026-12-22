@@ -1,0 +1,110 @@
+name: Myra v2
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - uses: actions/cache@v4
+        with: {path: ~/myra.jks, key: myra-signing-key}
+      - run: python3 -m pip install --break-system-packages pillow pyyaml
+      - name: Features
+        run: |
+          python3 <<'V2'
+          import yaml, subprocess
+          y = yaml.safe_load(open('.github/workflows/search.yml'))
+          run = [x for x in y['jobs']['apk']['steps'] if x.get('name') == 'Add search'][0]['run']
+          subprocess.run(['bash', '-e', '-c', run], check=True)
+          def edit(p, *pairs):
+              s = open(p, encoding='utf-8').read()
+              for a, b in pairs:
+                  assert a in s, a
+                  s = s.replace(a, b)
+              open(p, 'w', encoding='utf-8').write(s)
+          M = 'app/src/main/'
+          J = M + 'java/com/saathi/app/'
+          edit(M + 'assets/index.html',
+            ('<label>Web search</label>', '<button id="ov">Allow opening on screen</button><label>Web search</label>'),
+            ("'back','sleep','search']", "'back','sleep','search','weather','image','alarm_off','claude']"),
+            ("Use play for songs", "Use weather with a city, or call get_location and pass lat,lon. Use image with a description to make a picture. Use alarm_off to stop an alarm. Use claude to send a message in the Claude app, only after the user says yes. For call or sms, if the tool asks for OK, ask the user and call it again only after they say yes. Use play for songs"),
+            ("if(type==='sleep')", "if(type==='image'){draw(target);return 'Making the image, it will appear on screen'}\n if(type==='sleep')"),
+            ('</script>', """$('ov').onclick=()=>window.Android&&Android.overlay();
+          function draw(p){
+           const note=t=>{const d=document.createElement('div');d.className='m';d.textContent=t;$('log').append(d);$('log').scrollTop=1e9};
+           note('Making image…');
+           const i=new Image();i.style.maxWidth='100%';
+           i.onload=()=>{$('log').append(i);$('log').scrollTop=1e9};
+           i.onerror=()=>note('Free image service did not return a picture. Try again in a minute.');
+           i.src='https://image.pollinations.ai/prompt/'+encodeURIComponent(p)+'?width=768&height=768&seed='+Date.now()%100000;
+          }
+          </script>"""))
+          edit(J + 'MainActivity.java',
+            ('case "app": return openApp(target);', '''case "app": return openApp(target);
+          case "weather": return weather(target);
+          case "alarm_off":
+            startActivity(new Intent(AlarmClock.ACTION_DISMISS_ALARM).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              .putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_NEXT));
+            return "Asked the clock app to dismiss the next alarm";
+          case "claude": {
+            if (Helper.me == null) { acc(); return "Turn on Myra in Accessibility first"; }
+            Helper.msg = message; Helper.until = System.currentTimeMillis() + 20000;
+            startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage("com.anthropic.claude")
+              .putExtra(Intent.EXTRA_TEXT, message).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return "Claude opened, trying to press send. Not confirmed";
+          }'''),
+            ('if (type.equals("call")) confirm(', 'if (type.equals("call")) return confirm('),
+            ('if (type.equals("sms")) confirm(', 'if (type.equals("sms")) return confirm('),
+            ('return "Waiting for the user to press OK";', 'return "Unknown action";'),
+            ('void confirm(String text, Runnable yes) {', '''String pending; long asked;
+          String confirm(String text, Runnable yes) {
+            if (text.equals(pending) && System.currentTimeMillis() - asked < 90000) { pending = null; yes.run(); return "Done"; }
+            pending = text; asked = System.currentTimeMillis();
+            return "Ask the user to say OK to: " + text + " Then call the same action again";
+          }
+          @JavascriptInterface public void overlay() { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+          String weather(String q) throws Exception {
+            final String[] out = {null};
+            Thread t = new Thread(() -> { try {
+              String[] c = q.split(",");
+              String lat, lon;
+              if (q.matches("-?[0-9.]+, *-?[0-9.]+")) { lat = c[0]; lon = c[1].trim(); }
+              else {
+                org.json.JSONObject g = new org.json.JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + Uri.encode(q))).getJSONArray("results").getJSONObject(0);
+                lat = g.getString("latitude"); lon = g.getString("longitude");
+              }
+              out[0] = get("https://api.open-meteo.com/v1/forecast?current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=2&timezone=auto&latitude=" + lat + "&longitude=" + lon);
+            } catch (Exception e) {} });
+            t.start(); t.join(15000);
+            return out[0] == null ? "Weather not found. Ask for the city name" : out[0];
+          }
+          void unused(String text, Runnable yes) {'''))
+          edit(J + 'Helper.java',
+            ('protected void onServiceConnected() { me = this; }', '''final android.os.Handler h = new android.os.Handler();
+          final Runnable poll = new Runnable() { public void run() { onAccessibilityEvent(null); h.postDelayed(this, 700); } };
+          protected void onServiceConnected() { me = this; h.post(poll); }'''),
+            ('me = null; super', 'me = null; h.removeCallbacks(poll); super'),
+            ('} else if (msg == null', '''} else if (msg != null && p.equals("com.anthropic.claude")) {
+              send(root);
+            } else if (msg == null'''),
+            ('void play(AccessibilityNodeInfo n) {', '''void send(AccessibilityNodeInfo n) {
+            if (n == null || until == 0) return;
+            String d = String.valueOf(n.getContentDescription()).toLowerCase();
+            if (d.startsWith("send")) {
+              AccessibilityNodeInfo c = n;
+              while (c != null && !c.isClickable()) c = c.getParent();
+              if (c != null) { until = 0; c.performAction(AccessibilityNodeInfo.ACTION_CLICK); return; }
+            }
+            for (int i = 0; i < n.getChildCount(); i++) send(n.getChild(i));
+          }
+          void play(AccessibilityNodeInfo n) {'''),
+            ('d.contains("play video")', '(d.contains("play video") || d.contains(" views"))'))
+          edit(M + 'res/xml/helper.xml', ('com.google.android.youtube"', 'com.google.android.youtube,com.anthropic.claude"'))
+          edit(M + 'AndroidManifest.xml', ('<uses-feature android:name="android.hardware.telephony"', '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>\n  <uses-feature android:name="android.hardware.telephony"'))
+          V2
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: myra-v2-apk, path: app/build/outputs/apk/debug/app-debug.apk}
