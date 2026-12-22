@@ -1,0 +1,52 @@
+name: Myra v4
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - uses: actions/cache@v4
+        with: {path: ~/myra.jks, key: myra-signing-key}
+      - run: python3 -m pip install --break-system-packages pillow pyyaml
+      - name: Luxury theme
+        run: |
+          python3 <<'V4'
+          import yaml, subprocess
+          from PIL import Image, ImageDraw, ImageFont
+          y = yaml.safe_load(open('.github/workflows/v3.yml'))
+          run = [x for x in y['jobs']['apk']['steps'] if x.get('name') == 'Play fix'][0]['run']
+          subprocess.run(['bash', '-e', '-c', run], check=True)
+          css = '''<style>
+          :root,:root:root{--bg:#0d0a12;--card:#1b1524;--ink:#f7ecd9;--mute:#b7a58a;--acc:#d4af61;--glow:#fff0c2;color-scheme:dark}
+          html,body{background:radial-gradient(circle at 50% 0,#2b1838,#0d0a12 60%) fixed}
+          h1{font:italic 700 26px serif;color:var(--acc);letter-spacing:2px}
+          button,input,select,textarea,.m{border:1px solid #d4af6140}
+          .pri,.me{background:linear-gradient(135deg,#f3d99a,#b8892f);color:#1a1208}
+          .m{border-radius:20px 20px 20px 6px}.me{border-radius:20px 20px 6px 20px}
+          #orb{background:radial-gradient(circle at 35% 30%,#4a2b5e,#140c1c 75%)!important;border:3px solid var(--acc);outline:1px solid #d4af6166;outline-offset:8px;color:#f3d99a!important;box-shadow:0 0 35px #d4af6155}
+          #orb.on{box-shadow:0 0 70px #d4af61aa}
+          #st{letter-spacing:1px}
+          dialog{border:1px solid var(--acc)}
+          </style></head>'''
+          p = 'app/src/main/assets/index.html'
+          s = open(p, encoding='utf-8').read()
+          assert '</head>' in s
+          open(p, 'w', encoding='utf-8').write(s.replace('</head>', css, 1))
+          im = Image.new('RGBA', (512, 512))
+          d = ImageDraw.Draw(im)
+          d.rounded_rectangle((0, 0, 511, 511), 120, fill=(20, 12, 28))
+          gold = (212, 175, 97)
+          d.ellipse((46, 46, 466, 466), outline=gold, width=14)
+          d.ellipse((72, 72, 440, 440), outline=(243, 217, 154), width=3)
+          f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif-BoldItalic.ttf', 230)
+          d.text((250, 262), 'M', font=f, fill=(243, 217, 154), anchor='mm')
+          d.polygon([(256, 92), (270, 118), (256, 144), (242, 118)], fill=gold)
+          im.save('app/src/main/res/drawable-nodpi/icon.png')
+          V4
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: myra-v4-apk, path: app/build/outputs/apk/debug/app-debug.apk}
