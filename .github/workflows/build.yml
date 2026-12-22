@@ -1,0 +1,114 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - name: Create project
+        run: |
+          mkdir -p app/src/main/java/com/saathi/app app/src/main/assets
+          cp index.html app/src/main/assets/
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+            namespace 'com.saathi.app'
+            compileSdk 35
+            defaultConfig { applicationId 'com.saathi.app'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0' }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+            <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+            <uses-permission android:name="android.permission.CAMERA"/>
+            <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+            <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+            <uses-permission android:name="android.permission.CALL_PHONE"/>
+            <uses-permission android:name="android.permission.SEND_SMS"/>
+            <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+            <uses-feature android:name="android.hardware.camera" android:required="false"/>
+            <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+            <application android:label="Saathi AI" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|uiMode">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/saathi/app/MainActivity.java <<'EOF'
+          package com.saathi.app;
+          import android.app.*; import android.os.*; import android.content.*; import android.content.pm.*;
+          import android.net.Uri; import android.webkit.*; import android.widget.Toast; import android.telephony.SmsManager;
+          import java.io.*; import java.nio.charset.StandardCharsets;
+
+          public class MainActivity extends Activity {
+            public void onCreate(Bundle b) {
+              super.onCreate(b);
+              requestPermissions(new String[]{"android.permission.RECORD_AUDIO","android.permission.CAMERA",
+                "android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_COARSE_LOCATION",
+                "android.permission.CALL_PHONE","android.permission.SEND_SMS"}, 1);
+              WebView w = new WebView(this);
+              w.setFitsSystemWindows(true);
+              WebSettings s = w.getSettings();
+              s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
+              w.setWebViewClient(new WebViewClient() {
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+              });
+              w.setWebChromeClient(new WebChromeClient() {
+                public void onPermissionRequest(PermissionRequest r) { r.grant(r.getResources()); }
+                public void onGeolocationPermissionsShowPrompt(String o, GeolocationPermissions.Callback c) { c.invoke(o, true, false); }
+              });
+              w.addJavascriptInterface(this, "Android");
+              setContentView(w);
+              try (InputStream in = getAssets().open("index.html")) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] buf = new byte[8192];
+                for (int n; (n = in.read(buf)) > 0;) o.write(buf, 0, n);
+                w.loadDataWithBaseURL("https://localhost/", new String(o.toByteArray(), StandardCharsets.UTF_8), "text/html", "utf-8", null);
+              } catch (IOException e) { throw new RuntimeException(e); }
+            }
+
+            @JavascriptInterface
+            public void act(String type, String target, String message) {
+              runOnUiThread(() -> {
+                String num = target.replaceAll("[^0-9+]", "");
+                if (type.equals("call")) confirm("Call " + target + "?", () ->
+                  startActivity(new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(num)))));
+                else if (type.equals("sms")) confirm("Send SMS to " + target + ": " + message, () ->
+                  SmsManager.getDefault().sendTextMessage(num, null, message, null, null));
+                else if (type.equals("app")) openApp(target);
+                else if (type.equals("whatsapp")) view("https://wa.me/" + num.replace("+", "") + "?text=" + Uri.encode(message));
+                else if (type.equals("youtube")) view("https://www.youtube.com/results?search_query=" + Uri.encode(target));
+                else if (type.equals("maps")) view("https://www.google.com/maps/search/" + Uri.encode(target));
+              });
+            }
+            void confirm(String text, Runnable yes) {
+              new AlertDialog.Builder(this).setMessage(text).setNegativeButton("Cancel", null)
+                .setPositiveButton("OK", (d, i) -> { try { yes.run(); } catch (Exception e) { toast("Permission missing or action failed"); } }).show();
+            }
+            void view(String url) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { toast("No app found"); } }
+            void openApp(String name) {
+              PackageManager pm = getPackageManager();
+              Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+              for (ResolveInfo r : pm.queryIntentActivities(q, 0))
+                if (r.loadLabel(pm).toString().equalsIgnoreCase(name.trim())) {
+                  startActivity(pm.getLaunchIntentForPackage(r.activityInfo.packageName)); return;
+                }
+              toast("App not found: " + name);
+            }
+            void toast(String t) { Toast.makeText(this, t, Toast.LENGTH_LONG).show(); }
+          }
+          EOF
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: saathi-apk, path: app/build/outputs/apk/debug/app-debug.apk}
