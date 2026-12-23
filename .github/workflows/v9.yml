@@ -1,0 +1,59 @@
+name: Myra v9
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - uses: actions/cache@v4
+        with: {path: ~/myra.jks, key: myra-signing-key}
+      - run: python3 -m pip install --break-system-packages pillow pyyaml
+      - name: Scene theme
+        run: |
+          python3 <<'V9'
+          import glob, yaml, subprocess
+          from PIL import Image
+          found = glob.glob('design.*') + glob.glob('file_*.png')
+          assert found, 'Upload the design picture to the repository first'
+          y = yaml.safe_load(open('.github/workflows/v8.yml'))
+          run = [x for x in y['jobs']['apk']['steps'] if x.get('name') == 'Galaxy theme'][0]['run']
+          subprocess.run(['bash', '-e', '-c', run], check=True)
+          im = Image.open(found[0]).convert('RGB').resize((852, 1846))
+          A = 'app/src/main/assets/'
+          im.crop((0, 60, 852, 815)).save(A + 'hero.jpg', quality=90)
+          im.crop((0, 1615, 852, 1846)).save(A + 'foot.jpg', quality=88)
+          css = '''<style>
+          html,body{background:#0b0626 url(foot.jpg) bottom/100% auto no-repeat fixed!important}
+          body{padding-left:0;padding-right:0}
+          header{position:relative;padding:0!important;display:block;height:min(88.6vw,48vh);flex:none;background:url(hero.jpg) center top/100% 100%}
+          header h1{display:none}
+          header button{position:absolute;right:2.5%;top:3%;width:27%;height:12%;opacity:0}
+          header::after{content:"";position:absolute;left:28%;top:36%;width:40%;aspect-ratio:1;border-radius:50%;animation:halo 2.4s ease-in-out infinite;pointer-events:none}
+          @keyframes halo{0%,100%{box-shadow:0 0 14px 2px #8d5bff44}50%{box-shadow:0 0 48px 14px #d45bffaa,inset 0 0 36px #ff8cf066}}
+          .spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff3c4;box-shadow:0 0 10px 4px #ffb23c;animation:orbit 4s linear infinite;pointer-events:none}
+          @keyframes orbit{0%{left:18%;top:78%;opacity:0}15%{opacity:1}50%{left:54%;top:72%}85%{left:86%;top:50%;opacity:1}100%{left:84%;top:46%;opacity:0}}
+          #orb{display:none!important}
+          #st{margin-top:-10px!important;position:relative;background:#1a0a5e!important;border:2px solid #9b4dff!important;box-shadow:0 0 18px #8b3bff}
+          #log{padding-left:12px;padding-right:12px}
+          .m{background:#2a1c66e6!important;color:#fff!important;border:1px solid #9d7bff!important}
+          .m:not(.me){margin-left:52px;position:relative;overflow:visible}
+          .m:not(.me)::before{content:"\\1F451\\A Myra";white-space:pre;text-align:center;position:absolute;left:-52px;top:2px;width:44px;height:44px;border-radius:50%;font:italic 700 12px/17px serif;padding-top:5px;background:#1d0a63;border:1px solid #c98cff;box-shadow:0 0 10px #a24bff}
+          .m.me{background:linear-gradient(135deg,#3d149c,#1d0a6e)!important}
+          .m.me::after{content:"\\1F464";margin-left:10px}
+          .row.bar,.row.type{padding-left:12px;padding-right:12px}
+          .row.bar{margin-bottom:5vh}
+          </style></head>'''
+          p = A + 'index.html'
+          s = open(p, encoding='utf-8').read()
+          s = s.replace('</head>', css, 1)
+          i = s.rindex('</body>')
+          js = '<script>for(let k=0;k<3;k++){const d=document.createElement("span");d.className="spark";d.style.animationDelay=-k*1.3+"s";document.querySelector("header").append(d)}</script>'
+          open(p, 'w', encoding='utf-8').write(s[:i] + js + s[i:])
+          V9
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: myra-v9-apk, path: app/build/outputs/apk/debug/app-debug.apk}
