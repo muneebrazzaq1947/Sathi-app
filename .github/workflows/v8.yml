@@ -1,0 +1,76 @@
+name: Myra v8
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - uses: actions/cache@v4
+        with: {path: ~/myra.jks, key: myra-signing-key}
+      - run: python3 -m pip install --break-system-packages pillow pyyaml
+      - name: Galaxy theme
+        run: |
+          python3 <<'V8'
+          import os, yaml, subprocess
+          v, n = ('v7', 'Save fix') if os.path.exists('.github/workflows/v7.yml') else ('v6', 'HD images')
+          y = yaml.safe_load(open('.github/workflows/' + v + '.yml'))
+          run = [x for x in y['jobs']['apk']['steps'] if x.get('name') == n][0]['run']
+          subprocess.run(['bash', '-e', '-c', run], check=True)
+          css = '''<style>
+          :root,:root:root{--ink:#fff;--mute:#e6dcff;--card:#24107a;--acc:#a24bff;--bg:#12085c}
+          html,body{color:#fff;background:radial-gradient(140% 22% at 0 101%,#ff3fe0aa,transparent 60%),radial-gradient(120% 20% at 100% 92%,#d92cffaa,transparent 65%),linear-gradient(#07044a 0,#1b0d86 24%,#4a2cf0 36%,#b7a6f7 52%,#c9b8fa 68%,#9a62f0 82%,#1a0760 94%,#0a0338) fixed}
+          header{align-items:flex-start}
+          h1{font:800 34px/1 system-ui,sans-serif!important;color:#fff!important;letter-spacing:0!important;font-style:normal!important}
+          h1::before{content:"\\1F451";display:block;font-size:18px;padding-left:24px}
+          header button{background:linear-gradient(135deg,#2a12a8,#4b14b8)!important;border:1px solid #b56cff!important;border-radius:30px;padding:12px 20px;color:#fff}
+          header button::before{content:"\\2699\\FE0E  "}
+          #orb{position:relative;width:200px!important;height:200px!important;overflow:visible;margin:4px auto 18px!important;border:3px solid #cfe0ff!important;outline:0!important;background:radial-gradient(circle at 12% 55%,#ff2bd6,transparent 52%),radial-gradient(circle at 80% 15%,#3b4bff,transparent 55%),#16066b!important;color:#fff!important;font:italic 700 54px serif!important;animation:pulse 2.4s ease-in-out infinite}
+          #orb::before{content:"\\1F451";position:absolute;top:34px;left:54px;font-size:30px}
+          #orb::after{content:"";position:absolute;bottom:44px;left:48px;width:110px;height:22px;border-bottom:4px solid #ffc53d;border-radius:50%;transform:rotate(-9deg)}
+          .ring{position:absolute;left:-32px;top:30px;width:260px;height:134px;border-radius:50%;border:3px solid transparent;border-top-color:#8fd0ff;border-bottom-color:#ff6bf0;border-left-color:#d77bff;filter:drop-shadow(0 0 8px #c65cff);animation:sway 5s ease-in-out infinite alternate;pointer-events:none}
+          .ring+.ring{animation-duration:3.5s;animation-direction:alternate-reverse;top:40px;height:118px;opacity:.7}
+          @keyframes pulse{50%{box-shadow:0 0 60px 14px #b14bffcc,inset 0 0 30px #ff5ee6}0%,100%{box-shadow:0 0 28px 5px #6a5cff99,inset 0 0 18px #8a5cff}}
+          @keyframes sway{from{transform:rotate(-22deg)}to{transform:rotate(4deg)}}
+          #st{align-self:center;background:linear-gradient(135deg,#1b0b7a,#3a0ca3);border:1px solid #9b4dff;border-radius:30px;padding:10px 22px;color:#fff!important;letter-spacing:0!important;box-shadow:0 0 14px #7b3bffaa}
+          #st::before{content:"\\2759\\2759\\2759\\2759";color:#d79bff;margin-right:12px;letter-spacing:-2px}
+          .m{background:#e4d6ffcc!important;color:#140a3c!important;border:1px solid #fff!important;border-radius:24px!important;padding:14px 18px;animation:pop .35s ease-out}
+          .m.me{background:linear-gradient(135deg,#5b12e0,#1d06a8)!important;color:#fff!important;border-color:#8b4dff!important}
+          @keyframes pop{from{opacity:0;transform:translateY(12px)}}
+          .row.type{display:none}.row.type.show{display:flex}.row.type input,.row.type button{background:#1d0a70;color:#fff}
+          .row.bar{align-items:center;justify-content:space-between;gap:6px;padding:8px 0}
+          #mic{flex:none!important;width:88px;height:88px;border-radius:50%;font-size:0!important;border:3px solid #c9a6ff!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3' fill='white'/%3E%3Cpath d='M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6'/%3E%3C/svg%3E") center/48px no-repeat,radial-gradient(#3a12c8,#12045e)!important;box-shadow:0 0 24px 6px #b14bffaa;animation:pulse 2.4s infinite}
+          .side{width:40px;height:40px;padding:0!important;border-radius:50%!important;font-size:0!important;background:#2a1090!important}
+          .side::after{font-size:18px}#kb::after{content:"\\2328\\FE0F"}#eye::after{content:"\\1F4F7"}
+          .wave{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;height:44px;overflow:hidden}
+          .wave i{width:3px;height:6px;border-radius:3px;background:#f0a6ff;box-shadow:0 0 6px #d94bff}
+          .wave i:nth-child(3n){height:14px}.wave i:nth-child(4n){height:24px}
+          .wave i{animation:eq 1.6s ease-in-out infinite}.wave i:nth-child(odd){animation-delay:-.5s}.wave i:nth-child(3n){animation-delay:-1s}
+          body.live .wave i{animation-duration:.55s}
+          @keyframes eq{50%{transform:scaleY(2)}}
+          </style></head>'''
+          js = '''<script>
+          (()=>{const g=i=>document.getElementById(i),o=g('orb'),mic=g('mic'),eye=g('eye'),bar=mic.parentNode;
+          for(let k=0;k<2;k++){const r=document.createElement('span');r.className='ring';o.append(r)}
+          const type=g('txt').parentNode;type.classList.add('type');bar.classList.add('bar');
+          const kb=document.createElement('button');kb.id='kb';kb.className='side';kb.textContent='k';kb.onclick=()=>type.classList.toggle('show');
+          eye.classList.add('side');
+          const wave=()=>{const w=document.createElement('div');w.className='wave';w.innerHTML='<i></i>'.repeat(11);return w};
+          bar.append(kb,wave(),mic,wave(),eye);
+          new MutationObserver(()=>document.body.classList.toggle('live',mic.textContent==='Stop')).observe(mic,{childList:true});
+          new MutationObserver(()=>document.querySelectorAll('#log .m').forEach(m=>m.dir='auto')).observe(g('log'),{childList:true});
+          })();
+          </script></body>'''
+          p = 'app/src/main/assets/index.html'
+          s = open(p, encoding='utf-8').read()
+          assert '</head>' in s and '</body>' in s
+          s = s.replace('</head>', css, 1)
+          i = s.rindex('</body>')
+          open(p, 'w', encoding='utf-8').write(s[:i] + js + s[i+7:])
+          V8
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: myra-v8-apk, path: app/build/outputs/apk/debug/app-debug.apk}
