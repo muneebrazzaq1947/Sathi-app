@@ -1,0 +1,108 @@
+name: Myra v6
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - uses: actions/cache@v4
+        with: {path: ~/myra.jks, key: myra-signing-key}
+      - run: python3 -m pip install --break-system-packages pillow pyyaml
+      - name: HD images
+        run: |
+          python3 <<'V6'
+          import yaml, subprocess
+          y = yaml.safe_load(open('.github/workflows/v4.yml'))
+          run = [x for x in y['jobs']['apk']['steps'] if x.get('name') == 'Luxury theme'][0]['run']
+          subprocess.run(['bash', '-e', '-c', run], check=True)
+          def edit(p, *pairs):
+              s = open(p, encoding='utf-8').read()
+              for a, b in pairs:
+                  assert a in s, a
+                  s = s.replace(a, b, 1)
+              open(p, 'w', encoding='utf-8').write(s)
+          edit('app/src/main/assets/index.html',
+            ("'claude','remember']", "'claude','remember','reminder','volume','media','battery','settings','camera']"),
+            ("Use play for songs", "Use reminder with target YYYY-MM-DD HH:MM and message as the title; the user must press save in the calendar. Today is ${new Date().toString()}. Use volume with up or down. Use media with pause, play or next. Use battery for battery level. Use settings with wifi or bluetooth. Use camera to open the camera. If asked what you can do, briefly list your abilities. Use play for songs"))
+          edit('app/src/main/java/com/saathi/app/MainActivity.java',
+            ('case "app": return openApp(target);', '''case "app": return openApp(target);
+          case "reminder": {
+            long when = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(target).getTime();
+            startActivity(new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+              .putExtra(CalendarContract.Events.TITLE, message)
+              .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, when)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return "Calendar opened. Not saved until the user presses save";
+          }
+          case "volume": {
+            android.media.AudioManager a = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            a.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+              target.equalsIgnoreCase("down") ? android.media.AudioManager.ADJUST_LOWER : android.media.AudioManager.ADJUST_RAISE,
+              android.media.AudioManager.FLAG_SHOW_UI);
+            return "Volume changed";
+          }
+          case "media": {
+            android.media.AudioManager a = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            int k = target.equalsIgnoreCase("next") ? 87 : target.equalsIgnoreCase("play") ? 126 : 127;
+            a.dispatchMediaKeyEvent(new android.view.KeyEvent(0, k));
+            a.dispatchMediaKeyEvent(new android.view.KeyEvent(1, k));
+            return "Media button sent";
+          }
+          case "battery":
+            return ((BatteryManager) getSystemService(BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) + " percent";
+          case "settings":
+            startActivity(new Intent(target.equalsIgnoreCase("bluetooth") ? Settings.ACTION_BLUETOOTH_SETTINGS : Settings.ACTION_WIFI_SETTINGS)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return "Settings opened";
+          case "camera":
+            startActivity(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return "Camera opened";'''))
+          edit('app/src/main/assets/index.html',
+            ('<label>Web search</label>', '<label>Cloudflare Account ID (HD images)</label><input id="cfid"><label>Cloudflare API token</label><input id="cftok" type="password"><label>Web search</label>'),
+            ("'search','wake'", "'search','wake','cfid','cftok'"),
+            ("'settings','camera']", "'settings','camera','website','share','dial','navigate']"),
+            ("Use play for songs", "For image, write a detailed English prompt with subject, lighting, style and high detail. Use website with a domain, share with the text as message, dial with a number, navigate with a place. Use play for songs"),
+            ("function draw(p){", """function draw(p){
+             if($('cfid').value&&$('cftok').value&&window.Android){const d=document.createElement('div');d.className='m';d.textContent='Making HD image…';$('log').append(d);Android.hd(p,$('cfid').value.trim(),$('cftok').value.trim());return}"""),
+            ('</script>', """window.hdDone=(b,e)=>{if(e){const d=document.createElement('div');d.className='m';d.textContent=e;$('log').append(d)}else{const i=new Image();i.style.maxWidth='100%';i.src='data:image/jpeg;base64,'+b;i.onload=()=>$('log').scrollTop=1e9;i.onclick=()=>Android.saveImage(b);$('log').append(i)}$('log').scrollTop=1e9};
+          </script>"""))
+          edit('app/src/main/java/com/saathi/app/MainActivity.java',
+            ('case "app": return openApp(target);', '''case "app": return openApp(target);
+          case "website": return view(target.startsWith("http") ? target : "https://" + target);
+          case "dial": return view("tel:" + Uri.encode(target));
+          case "navigate": return view("google.navigation:q=" + Uri.encode(target));
+          case "share":
+            startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message), "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return "Share screen opened";'''),
+            ('String pending;', r'''@JavascriptInterface public void hd(String prompt, String id, String token) {
+            new Thread(() -> {
+              String img = "", err = "";
+              try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://api.cloudflare.com/client/v4/accounts/" + id + "/ai/run/@cf/black-forest-labs/flux-1-schnell").openConnection();
+                c.setRequestMethod("POST"); c.setDoOutput(true); c.setConnectTimeout(15000); c.setReadTimeout(60000);
+                c.setRequestProperty("Authorization", "Bearer " + token);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.getOutputStream().write(new org.json.JSONObject().put("prompt", prompt).put("steps", 8).toString().getBytes("UTF-8"));
+                if (c.getResponseCode() != 200) err = "Image error " + c.getResponseCode() + ". Check the Cloudflare ID and token";
+                else try (InputStream in = c.getInputStream()) {
+                  img = new org.json.JSONObject(new Scanner(in, "UTF-8").useDelimiter("\\A").next()).getJSONObject("result").getString("image");
+                }
+              } catch (Exception e) { err = "Image failed: " + e.getClass().getSimpleName(); }
+              String js = "hdDone(" + org.json.JSONObject.quote(img) + "," + org.json.JSONObject.quote(err) + ")";
+              w.post(() -> w.evaluateJavascript(js, null));
+            }).start();
+          }
+          @JavascriptInterface public void saveImage(String b) {
+            byte[] d = android.util.Base64.decode(b, 0);
+            String u = MediaStore.Images.Media.insertImage(getContentResolver(), android.graphics.BitmapFactory.decodeByteArray(d, 0, d.length), "Myra", "Myra image");
+            runOnUiThread(() -> toast(u == null ? "Could not save" : "Saved to gallery"));
+          }
+          String pending;'''))
+          V6
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: myra-v6-apk, path: app/build/outputs/apk/debug/app-debug.apk}
