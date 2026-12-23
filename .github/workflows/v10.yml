@@ -1,0 +1,33 @@
+name: Myra v10
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - uses: actions/cache@v4
+        with: {path: ~/myra.jks, key: myra-signing-key}
+      - run: python3 -m pip install --break-system-packages pillow pyyaml
+      - name: Picture fix
+        run: |
+          python3 <<'V10'
+          import base64, yaml, subprocess
+          y = yaml.safe_load(open('.github/workflows/v9.yml'))
+          run = [x for x in y['jobs']['apk']['steps'] if x.get('name') == 'Scene theme'][0]['run']
+          subprocess.run(['bash', '-e', '-c', run], check=True)
+          A = 'app/src/main/assets/'
+          s = open(A + 'index.html', encoding='utf-8').read()
+          for name in ('hero.jpg', 'foot.jpg'):
+              a = 'url(' + name + ')'
+              assert a in s, a
+              data = base64.b64encode(open(A + name, 'rb').read()).decode()
+              s = s.replace(a, 'url(data:image/jpeg;base64,' + data + ')')
+          open(A + 'index.html', 'w', encoding='utf-8').write(s)
+          V10
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: myra-v10-apk, path: app/build/outputs/apk/debug/app-debug.apk}
