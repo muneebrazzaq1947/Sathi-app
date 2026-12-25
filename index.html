@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Saathi AI</title>
+<style>
+:root{--bg:#f3f1fb;--card:#fff;--ink:#1d1838;--mute:#6b6688;--acc:#5b3fd6;--glow:#ff7ab6;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#120f24;--card:#1f1a3a;--ink:#f1eeff;--mute:#a39dc4;--acc:#8e75ff;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);max-width:560px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 0}
+h1{font-size:20px;margin:0}
+button,input,select,textarea{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--card);padding:11px 14px}
+button{cursor:pointer}
+.pri{background:var(--acc);color:#fff}
+#orb{width:150px;height:150px;border-radius:50%;margin:14px auto;flex:none;background:radial-gradient(circle at 35% 30%,var(--glow),var(--acc) 70%);transition:transform .1s}
+#orb.on{box-shadow:0 0 50px var(--acc)}
+#st{text-align:center;color:var(--mute);margin:0}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px 0;min-height:0}
+.m{background:var(--card);padding:9px 13px;border-radius:14px;max-width:85%;white-space:pre-wrap}
+.me{align-self:flex-end;background:var(--acc);color:#fff}
+.row{display:flex;gap:8px;padding:8px 0}.row input{flex:1;min-width:0}
+dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);width:min(94vw,520px);max-height:88vh}
+label{display:block;margin:10px 0 4px;color:var(--mute)}
+dialog input,dialog select,dialog textarea{width:100%}
+#stars{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#stars span{position:absolute;border-radius:50%;background:var(--glow);opacity:.5;animation:tw 3.5s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:.15;transform:scale(.8)}50%{opacity:.8;transform:scale(1.2)}}
+#hbtn{background:transparent;padding:6px 10px;font-size:20px;line-height:1}
+#side{position:fixed;top:0;left:0;bottom:0;width:min(78vw,320px);background:var(--card);box-shadow:4px 0 30px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .25s;z-index:20;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 10px 10px}
+#side.open{transform:translateX(0)}
+#side h2{font-size:16px;margin:10px 6px}
+#hist{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#hist button{text-align:left;width:100%;background:var(--bg)}
+#hist button.cur{background:var(--acc);color:#fff}
+#mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:19;display:none}
+#mask.open{display:block}
+#tabs{display:flex;gap:6px;padding:0 0 8px}
+#tabs button{flex:1;background:var(--card);opacity:.6}
+#tabs button.on{opacity:1;background:var(--acc);color:#fff}
+#proj{display:none;flex:1;min-height:0;flex-direction:column}
+#proj.on{display:flex}
+#plist{display:flex;gap:6px;overflow:auto;padding:4px 0}
+#plist button{white-space:nowrap;background:var(--card);opacity:.6;flex:none}
+#plist button.cur{opacity:1;background:var(--acc);color:#fff}
+#pnewbtn{flex:none;background:var(--card)}
+#pview{display:flex;gap:6px;padding:6px 0}
+#pview button{flex:1;background:var(--card);opacity:.6}
+#pview button.on{opacity:1;background:var(--acc);color:#fff}
+#pchat{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+#pfiles{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}
+#pfiles button{text-align:left;font-family:monospace;background:var(--card)}
+#pcode{flex:1;min-height:0;width:100%;font-family:monospace;font-size:13px;resize:none;border:1px solid var(--mute)}
+#pframe{flex:1;min-height:0;width:100%;border:1px solid var(--mute);border-radius:12px;background:#fff}
+#pbusy{text-align:center;color:var(--mute);margin:4px 0}
+</style></head><body>
+<div id="stars"></div>
+<header><button id="hbtn">☰</button><h1 id="title">Saathi</h1><button id="gear">Settings</button></header>
+<div id="mask"></div>
+<nav id="side">
+<h2>History</h2>
+<button id="newchat" class="pri">+ New chat</button>
+<div id="hist"></div>
+</nav>
+<div id="tabs"><button id="tabAssist" class="on">Assistant</button><button id="tabProj">Projects</button></div>
+<div id="assist" style="display:flex;flex-direction:column;flex:1;min-height:0">
+<div id="orb"></div><p id="st">Tap the button below to talk</p>
+<video id="cam" playsinline muted hidden style="width:100%;max-height:30vh;border-radius:14px"></video>
+<div id="log"></div>
+<div class="row"><input id="txt" placeholder="Type here"><button id="send">Send</button></div>
+<div class="row"><button id="mic" class="pri" style="flex:1">Start talking</button><button id="eye">Camera</button></div>
+</div>
+<div id="proj">
+<div id="plist"><button id="pnewbtn" class="pri">+ New project</button></div>
+<div id="pview"><button id="vChat" class="on">Chat</button><button id="vFiles">Files</button><button id="vPreview">Preview</button></div>
+<div id="pchat"></div>
+<div id="pfiles"></div>
+<iframe id="pframe" hidden></iframe>
+<p id="pbusy" hidden>Working…</p>
+<div class="row"><input id="ptxt" placeholder="e.g. add a red button that says Hi"><button id="psend" class="pri">Send</button></div>
+</div>
+<dialog id="dlg">
+<label>Gemini API key (from aistudio.google.com)</label><input id="key" type="password">
+<label>Assistant name</label><input id="name">
+<label>Your name</label><input id="user">
+<label>Voice</label><select id="voice"></select>
+<label>Language</label><select id="lang"><option>English</option><option>Urdu</option><option>Hinglish</option><option>Hindi</option><option>Punjabi</option></select>
+<label>Personality</label><select id="mood"></select>
+<label>Remember about me</label><textarea id="mem" rows="3"></textarea>
+<label>Model</label><select id="model"><option>gemini-4-live</option><option>gemini-3.8-live</option></select>
+<label>Web search</label><select id="search"><option value="1">On</option><option value="">Off</option></select>
+<div class="row"><button id="test">Test voice</button><button id="wipe">Erase all</button><button id="save" class="pri">Save</button></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const moods={Friend:'a warm, cheerful friend',Partner:'a caring, supportive companion',Assistant:'a crisp, professional assistant',Calm:'a calm, grounding guide',Energetic:'an energetic motivator'};
+'Aoede Kore Leda Sulafat Autonoe Callirrhoe Despina Erinome Laomedeia Pulcherrima'.split(' ').forEach(v=>$('voice').add(new Option(v+' (female)',v)));
+'Puck Charon Fenrir Orus Algenib Alnilam Enceladus Iapetus Rasalgethi'.split(' ').forEach(v=>$('voice').add(new Option(v+' (male)',v)));
+Object.keys(moods).forEach(m=>$('mood').add(new Option(m)));
+const F=['key','name','user','voice','lang','mood','mem','model','search'];
+$('name').value='Saathi';
+try{const s=JSON.parse(localStorage.getItem('saathi')||'{}');F.forEach(f=>{if(f in s)$(f).value=s[f]})}catch(e){}
+function save(){$('title').textContent=$('name').value||'Saathi';try{localStorage.setItem('saathi',JSON.stringify(Object.fromEntries(F.map(f=>[f,$(f).value]))))}catch(e){}}
+save();
+
+(function(){const box=$('stars');for(let i=0;i<40;i++){const s=document.createElement('span');const sz=Math.random()*2.5+1;s.style.width=s.style.height=sz+'px';s.style.left=Math.random()*100+'%';s.style.top=Math.random()*100+'%';s.style.animationDelay=(Math.random()*3.5)+'s';s.style.animationDuration=(2.5+Math.random()*3)+'s';box.append(s)}})();
+
+let chats=[],curChat=null;
+function loadChats(){try{chats=JSON.parse(localStorage.getItem('saathi_chats')||'[]')}catch(e){chats=[]}}
+function saveChats(){try{localStorage.setItem('saathi_chats',JSON.stringify(chats))}catch(e){}}
+function renderHist(){
+ const h=$('hist');h.innerHTML='';
+ chats.slice().reverse().forEach(c=>{
+  const b=document.createElement('button');
+  b.textContent=c.title||'Chat';
+  if(curChat&&c.id===curChat.id)b.className='cur';
+  b.onclick=()=>openChat(c.id);
+  h.append(b);
+ });
+}
+function openChat(id){
+ const c=chats.find(x=>x.id===id);if(!c)return;
+ curChat=c;$('log').innerHTML='';
+ c.msgs.forEach(m=>add(m.t,m.me));
+ renderHist();closeSide();
+}
+function newChat(){
+ stop();curChat={id:Date.now(),title:'New chat',msgs:[]};chats.push(curChat);saveChats();
+ $('log').innerHTML='';renderHist();closeSide();
+}
+function logMsg(t,me){
+ if(!curChat)newChat();
+ curChat.msgs.push({t,me});
+ if(curChat.title==='New chat'){const first=curChat.msgs.find(m=>m.me);if(first)curChat.title=first.t.slice(0,30)}
+ saveChats();renderHist();
+}
+function openSide(){$('side').classList.add('open');$('mask').classList.add('open')}
+function closeSide(){$('side').classList.remove('open');$('mask').classList.remove('open')}
+loadChats();if(!chats.length)chats.push({id:Date.now(),title:'New chat',msgs:[]});curChat=chats[chats.length-1];renderHist();
+$('hbtn').onclick=openSide;$('mask').onclick=closeSide;$('newchat').onclick=newChat;
+
+let camT,ws,ctx,stream,proc,ready,playAt=0,sources=[],bubble={};
+const status=t=>$('st').textContent=t;
+function add(text,me,skipLog){const d=document.createElement('div');d.className='m'+(me?' me':'');d.textContent=text;$('log').append(d);$('log').scrollTop=1e9;if(!skipLog)logMsg(text,!!me);return d}
+function say(who,t){if(!bubble[who])bubble[who]=add('',who==='me',true);bubble[who].textContent+=t;$('log').scrollTop=1e9}
+const tx=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+function quiet(){sources.forEach(s=>{try{s.stop()}catch(e){}});sources=[];playAt=0}
+function camOff(){clearInterval(camT);const v=$('cam');v.srcObject&&v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null;v.hidden=true}
+function stop(){camOff();ready=null;const w=ws;ws=null;w&&w.close();stream&&stream.getTracks().forEach(t=>t.stop());stream=null;proc&&proc.disconnect();proc=null;quiet();$('orb').className='';$('orb').style.transform='';$('mic').textContent='Start talking'}
+
+function connect(){
+ if(ready)return ready;
+ if(!$('key').value){$('dlg').showModal();return Promise.reject()}
+ ctx=ctx||new (window.AudioContext||webkitAudioContext)();ctx.resume();
+ status('Connecting…');
+ return ready=new Promise((ok,no)=>{
+  const s=ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent($('key').value.trim()));
+  s.onopen=()=>tx({setup:{model:'models/'+$('model').value,
+   generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$('voice').value}}}},
+   systemInstruction:{parts:[{text:`You are ${$('name').value}, ${moods[$('mood').value]}. Speak in ${$('lang').value}. Keep replies short and natural. The user's name is ${$('user').value||'unknown'}. Facts about the user: ${$('mem').value||'none'}. For calls, SMS, WhatsApp, YouTube, maps or opening an app use phone_action; the user confirms on screen.`}]},
+   inputAudioTranscription:{},outputAudioTranscription:{},
+   tools:[...($('search').value?[{googleSearch:{}}]:[]),{functionDeclarations:[{name:'get_location',description:'Get the user\'s current GPS location'},{name:'phone_action',description:'Show a button that opens a phone app',parameters:{type:'OBJECT',properties:{type:{type:'STRING',enum:['call','sms','whatsapp','youtube','maps','app']},target:{type:'STRING',description:'phone number with country code, search query, or app name'},message:{type:'STRING'}},required:['type','target']}}]}]}});
+  s.onmessage=async e=>{
+   const d=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
+   if(d.setupComplete){status('Ready');ok()}
+   const c=d.serverContent;
+   if(c){
+    if(c.interrupted)quiet();
+    if(c.inputTranscription)say('me',c.inputTranscription.text||'');
+    if(c.outputTranscription){bubble.me=null;say('ai',c.outputTranscription.text||'')}
+    (c.modelTurn?.parts||[]).forEach(p=>p.inlineData&&play(p.inlineData.data));
+    if(c.turnComplete){Object.entries(bubble).forEach(([who,el])=>el&&el.textContent&&logMsg(el.textContent,who==='me'));bubble={}}
+   }
+   (d.toolCall?.functionCalls||[]).forEach(f=>{
+    const reply=result=>tx({toolResponse:{functionResponses:[{id:f.id,name:f.name,response:{result}}]}});
+    if(f.name==='get_location')navigator.geolocation.getCurrentPosition(p=>reply(p.coords.latitude+','+p.coords.longitude),()=>reply('Location permission denied'),{timeout:10000});
+    else{action(f.args);reply('Button shown; waiting for user to tap')}
+   });
+  };
+  s.onclose=e=>{if(ws!==s)return;stop();status('Disconnected. '+(e.reason||'Check API key, internet or model'));no()};
+ });
+}
+function action({type,target,message=''}){
+ if(window.Android)return Android.act(type,String(target),message);
+ const q=encodeURIComponent,n=String(target).replace(/[^\d+]/g,'');
+ const url={call:'tel:'+n,sms:'sms:'+n+'?body='+q(message),whatsapp:'https://wa.me/'+n.replace('+','')+'?text='+q(message),youtube:'https://www.youtube.com/results?search_query='+q(target),maps:'https://www.google.com/maps/search/'+q(target)}[type];
+ if(!url)return;
+ const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent=type+' open: '+target+(message?' — '+message:'');a.className='m';a.style.color='inherit';$('log').append(a);$('log').scrollTop=1e9;
+}
+function play(b64){
+ const bin=atob(b64),u=Uint8Array.from(bin,c=>c.charCodeAt(0)),pcm=new Int16Array(u.buffer);
+ const buf=ctx.createBuffer(1,pcm.length,24000),ch=buf.getChannelData(0);let peak=0;
+ pcm.forEach((v,i)=>{ch[i]=v/32768;peak=Math.max(peak,Math.abs(ch[i]))});
+ const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);
+ playAt=Math.max(playAt,ctx.currentTime);s.start(playAt);playAt+=buf.duration;sources.push(s);
+ $('orb').style.transform=`scale(${1+peak*.2})`;
+ s.onended=()=>{sources=sources.filter(x=>x!==s);if(!sources.length)$('orb').style.transform=''};
+}
+async function mic(){
+ if(stream){stop();status('Stopped');return}
+ try{
+  await connect();
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  const src=ctx.createMediaStreamSource(stream);proc=ctx.createScriptProcessor(4096,1,1);
+  proc.onaudioprocess=e=>{
+   const a=e.inputBuffer.getChannelData(0),r=ctx.sampleRate/16000,out=new Int16Array(Math.floor(a.length/r));
+   for(let i=0;i<out.length;i++)out[i]=Math.max(-1,Math.min(1,a[Math.floor(i*r)]))*32767;
+   tx({realtimeInput:{audio:{data:btoa(String.fromCharCode(...new Uint8Array(out.buffer))),mimeType:'audio/pcm;rate=16000'}}});
+  };
+  src.connect(proc);proc.connect(ctx.destination);
+  $('orb').className='on';$('mic').textContent='Stop';status('Listening… speak now');
+ }catch(e){if(e){stop();status('Allow the microphone (the site must use https)')}}
+}
+async function eye(){
+ const v=$('cam');if(v.srcObject)return camOff();
+ try{
+  await connect();
+  v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.hidden=false;await v.play();
+  const c=document.createElement('canvas');
+  camT=setInterval(()=>{if(!v.videoWidth)return;c.width=640;c.height=640*v.videoHeight/v.videoWidth;c.getContext('2d').drawImage(v,0,0,c.width,c.height);tx({realtimeInput:{video:{data:c.toDataURL('image/jpeg',.6).split(',')[1],mimeType:'image/jpeg'}}})},1000);
+ }catch(e){if(e){camOff();status('Allow the camera (the site must use https)')}}
+}
+$('eye').onclick=eye;
+async function ask(t){try{await connect();bubble={};add(t,true);tx({realtimeInput:{text:t}})}catch(e){}}
+$('mic').onclick=mic;
+$('send').onclick=()=>{const t=$('txt').value.trim();if(t){$('txt').value='';ask(t)}};
+$('txt').onkeydown=e=>{if(e.key==='Enter')$('send').click()};
+$('gear').onclick=()=>$('dlg').showModal();
+$('save').onclick=()=>{save();stop();$('dlg').close();status('Saved')};
+$('test').onclick=()=>{save();stop();$('dlg').close();ask('Introduce yourself briefly')};
+$('wipe').onclick=()=>{try{localStorage.removeItem('saathi')}catch(e){}location.reload()};
+
+/* ---------- Projects mode ---------- */
+let projects=[],curProj=null,pview='chat';
+function loadProj(){try{projects=JSON.parse(localStorage.getItem('saathi_projects')||'[]')}catch(e){projects=[]}}
+function saveProj(){try{localStorage.setItem('saathi_projects',JSON.stringify(projects))}catch(e){}}
+function renderPlist(){
+ const l=$('plist');l.innerHTML='';l.append($('pnewbtn'));
+ projects.forEach(p=>{
+  const b=document.createElement('button');b.textContent=p.name;
+  if(curProj&&p.id===curProj.id)b.className='cur';
+  b.onclick=()=>openProj(p.id);
+  l.append(b);
+ });
+}
+function newProj(){
+ const name=prompt('Project name?','Project '+(projects.length+1));if(!name)return;
+ const p={id:Date.now(),name,files:{'index.html':'<!doctype html>\n<html><body>\n<h1>Hello!</h1>\n</body></html>'},active:'index.html',chat:[]};
+ projects.push(p);saveProj();openProj(p.id);
+}
+function openProj(id){
+ curProj=projects.find(x=>x.id===id);renderPlist();renderPchat();renderPfiles();renderPreview();
+}
+function renderPchat(){
+ const c=$('pchat');c.innerHTML='';
+ if(!curProj)return;
+ curProj.chat.forEach(m=>{const d=document.createElement('div');d.className='m'+(m.me?' me':'');d.textContent=m.t;c.append(d)});
+ c.scrollTop=1e9;
+}
+function renderPfiles(){
+ const f=$('pfiles');f.innerHTML='';
+ if(!curProj)return;
+ Object.keys(curProj.files).forEach(name=>{
+  const b=document.createElement('button');b.textContent=name;
+  b.onclick=()=>{curProj.active=name;showCode()};
+  f.append(b);
+ });
+ const ta=document.createElement('textarea');ta.id='pcode';ta.hidden=true;
+ ta.oninput=()=>{curProj.files[curProj.active]=ta.value;saveProj();if(curProj.active==='index.html')renderPreview()};
+ f.append(ta);
+}
+function showCode(){
+ const ta=$('pcode');if(!ta||!curProj)return;
+ ta.value=curProj.files[curProj.active]||'';ta.hidden=false;
+ [...$('pfiles').children].forEach(b=>b.tagName==='BUTTON'&&(b.style.outline=b.textContent===curProj.active?'2px solid var(--acc)':''));
+}
+function renderPreview(){
+ if(!curProj)return;
+ const html=curProj.files['index.html']||'<p>No index.html yet</p>';
+ $('pframe').srcdoc=html;
+}
+function setPview(v){
+ pview=v;
+ ['vChat','vFiles','vPreview'].forEach(id=>$(id).classList.remove('on'));
+ $('pchat').style.display=v==='chat'?'flex':'none';
+ $('pfiles').style.display=v==='files'?'flex':'none';
+ $('pframe').hidden=v!=='preview';
+ if(v==='chat')$('vChat').classList.add('on');
+ if(v==='files'){$('vFiles').classList.add('on');showCode()}
+ if(v==='preview'){$('vPreview').classList.add('on');renderPreview()}
+}
+$('vChat').onclick=()=>setPview('chat');
+$('vFiles').onclick=()=>setPview('files');
+$('vPreview').onclick=()=>setPview('preview');
+$('pnewbtn').onclick=newProj;
+
+async function genCode(instruction){
+ const key=$('key').value.trim();
+ if(!key){$('dlg').showModal();return null}
+ const filesList=Object.entries(curProj.files).map(([n,c])=>`--- FILE: ${n} ---\n${c}`).join('\n\n');
+ const prompt=`You are a coding assistant working on a small web project (plain HTML/CSS/JS, single index.html; you may also create .js or .css files referenced by it). Current files:\n\n${filesList}\n\nUser instruction: ${instruction}\n\nRespond ONLY with the complete updated content of each changed or new file, in this exact format, no explanations, no markdown fences:\n===FILE: filename===\n<full file content>\n===END===\n(repeat for each file you changed or added)`;
+ const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}]})
+ });
+ if(!res.ok)throw new Error('API error '+res.status);
+ const data=await res.json();
+ const text=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+ const re=/===FILE: (.+?)===\n([\s\S]*?)\n?===END===/g;
+ let m,changed=[];
+ while((m=re.exec(text))){curProj.files[m[1].trim()]=m[2];changed.push(m[1].trim())}
+ return changed;
+}
+async function psend(){
+ const t=$('ptxt').value.trim();if(!t||!curProj)return;
+ $('ptxt').value='';
+ curProj.chat.push({t,me:true});renderPchat();saveProj();
+ $('pbusy').hidden=false;
+ try{
+  const changed=await genCode(t);
+  if(changed&&changed.length){
+   curProj.chat.push({t:'Updated: '+changed.join(', '),me:false});
+   if(curProj.active===undefined||!curProj.files[curProj.active])curProj.active=Object.keys(curProj.files)[0];
+  }else{
+   curProj.chat.push({t:'No file changes returned. Try rephrasing.',me:false});
+  }
+ }catch(e){
+  curProj.chat.push({t:'Error: '+e.message,me:false});
+ }
+ $('pbusy').hidden=true;
+ renderPchat();renderPfiles();renderPreview();saveProj();
+}
+$('psend').onclick=psend;
+$('ptxt').onkeydown=e=>{if(e.key==='Enter')psend()};
+
+function setTab(t){
+ $('tabAssist').classList.toggle('on',t==='assist');
+ $('tabProj').classList.toggle('on',t==='proj');
+ $('assist').style.display=t==='assist'?'flex':'none';
+ $('proj').classList.toggle('on',t==='proj');
+ if(t==='assist')stop();
+}
+$('tabAssist').onclick=()=>setTab('assist');
+$('tabProj').onclick=()=>setTab('proj');
+
+loadProj();
+if(projects.length)curProj=projects[projects.length-1];
+renderPlist();renderPchat();renderPfiles();setPview('chat');
+</script></body></html>
