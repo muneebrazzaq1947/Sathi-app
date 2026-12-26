@@ -1,0 +1,80 @@
+name: Myra v11
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - uses: actions/cache@v4
+        with: {path: ~/myra.jks, key: myra-signing-key}
+      - run: python3 -m pip install --break-system-packages pillow pyyaml
+      - name: History and effects
+        run: |
+          python3 <<'V11'
+          import yaml, subprocess
+          y = yaml.safe_load(open('.github/workflows/v10.yml'))
+          run = [x for x in y['jobs']['apk']['steps'] if x.get('name') == 'Picture fix'][0]['run']
+          subprocess.run(['bash', '-e', '-c', run], check=True)
+          extra = r'''<style>
+          #hb{position:fixed;left:0;top:56%;z-index:20;padding:12px 10px;border-radius:0 18px 18px 0;background:#1d0a70dd;color:#fff;border:1px solid #9d7bff;box-shadow:0 0 14px #8b3bff}
+          #hp{position:fixed;left:0;top:0;bottom:0;width:80%;z-index:30;background:#0e0836f7;border-right:2px solid #9b4dff;box-shadow:0 0 30px #8b3bff;transform:translateX(-105%);transition:.3s;overflow-y:auto;padding:16px;box-sizing:border-box;color:#fff}
+          #hp.show{transform:none}
+          #hp button{display:block;width:100%;margin:8px 0;text-align:left;background:#24107a;color:#fff;border:1px solid #7b5bdd;border-radius:14px;padding:12px}
+          #hp p{padding:10px 12px;border-radius:14px;background:#2a1c66;white-space:pre-wrap}#hp p.u{background:#4a1bb0}
+          .fx{position:fixed;pointer-events:none;border-radius:50%;z-index:5}
+          .fly{width:4px;height:4px;bottom:-10px;background:#ffe6a8;box-shadow:0 0 8px 3px #c65cff;animation:fly linear infinite}
+          @keyframes fly{10%{opacity:1}100%{transform:translate(30px,-105vh);opacity:0}}
+          .star{width:3px;height:3px;background:#fff;box-shadow:0 0 6px 2px #9fd0ff;animation:tw 2s ease-in-out infinite}
+          @keyframes tw{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.4)}}
+          .shine{position:absolute;left:27%;top:27%;width:42%;aspect-ratio:1;border-radius:50%;overflow:hidden;pointer-events:none}
+          .shine::after{content:"";position:absolute;top:-20%;bottom:-20%;width:30%;background:linear-gradient(90deg,transparent,#ffffff55,transparent);animation:sweep 4s ease-in-out infinite}
+          @keyframes sweep{0%,35%{left:-50%;transform:rotate(18deg)}75%,100%{left:130%;transform:rotate(18deg)}}
+          .wing{position:absolute;left:55%;top:20.5%;width:20%;height:22.5%;pointer-events:none;transform-origin:35% 80%;animation:flap .9s ease-in-out infinite;-webkit-mask:radial-gradient(closest-side,#000 60%,transparent)}
+          @keyframes flap{50%{transform:scaleX(.82) rotate(-5deg)}}
+          .sand{position:absolute;right:1%;top:60%;width:15%;height:30%;border-radius:50%;pointer-events:none;background:radial-gradient(#ffc24d66,transparent 70%);animation:tw 3s infinite}
+          body.live #mic::before,body.live #mic::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid #d79bff;animation:rip 1.6s ease-out infinite}
+          body.live #mic::after{animation-delay:.8s}#mic{position:relative}
+          @keyframes rip{to{transform:scale(1.8);opacity:0}}
+          </style>
+          <button id="hb">📜</button><div id="hp"></div>
+          <script>
+          (()=>{const $$=i=>document.getElementById(i),log=$$('log'),mic=$$('mic'),hp=$$('hp');
+          const load=()=>{try{return JSON.parse(localStorage.getItem('myra_chats')||'[]')}catch(e){return[]}};
+          let cur=null;
+          const snap=()=>{const items=[...log.querySelectorAll('.m')].map(d=>({me:d.classList.contains('me'),t:d.textContent})).filter(x=>x.t);
+            if(!items.some(x=>x.me)&&!cur)return;
+            if(!items.length)return;
+            const all=load();if(!cur)cur={n:(all.length?all[all.length-1].n:0)+1,at:new Date().toLocaleString()};
+            cur.items=items;const i=all.findIndex(c=>c.n===cur.n);if(i<0)all.push(cur);else all[i]=cur;
+            try{localStorage.setItem('myra_chats',JSON.stringify(all.slice(-100)))}catch(e){}};
+          const close=()=>{snap();cur=null;log.textContent='';bubble={}};
+          let was=false;
+          new MutationObserver(()=>{const on=mic.textContent==='Stop';if(on!==was){was=on;close()}}).observe(mic,{childList:true});
+          setInterval(snap,2000);document.addEventListener('visibilitychange',snap);
+          const el=(tag,text,f,c)=>{const e=document.createElement(tag);e.textContent=text;if(f)e.onclick=f;if(c)e.className=c;hp.append(e)};
+          const list=()=>{hp.textContent='';el('button','✖ بند کریں',()=>hp.classList.remove('show'));
+            const all=load().reverse();if(!all.length)el('p','ابھی کوئی چیٹ محفوظ نہیں');
+            all.forEach(c=>el('button','چیٹ #'+c.n+' • '+c.at+'\n'+((c.items.find(x=>x.me)||c.items[0]).t.slice(0,40)),()=>open(c)))};
+          const open=c=>{hp.textContent='';el('button','⬅ واپس',list);el('b','چیٹ #'+c.n);c.items.forEach(x=>el('p',x.t,null,x.me?'u':''))};
+          $$('hb').onclick=()=>{snap();list();hp.classList.add('show')};
+          $$('wipe').addEventListener('click',()=>{cur=null;log.textContent='';localStorage.removeItem('myra_chats')});
+          const add=(p,c,s)=>{const d=document.createElement('span');d.className=c;Object.assign(d.style,s||{});p.append(d);return d};
+          const r=Math.random,h=document.querySelector('header'),body=document.body;
+          for(let k=0;k<28;k++)add(body,'fx fly',{left:r()*100+'%',animationDuration:6+r()*9+'s',animationDelay:-r()*14+'s'});
+          for(let k=0;k<18;k++)add(h,'fx star',{position:'absolute',left:r()*96+'%',top:r()*85+'%',animationDelay:-r()*2+'s'});
+          add(h,'shine');add(h,'sand');
+          const w=add(h,'wing');w.style.background=getComputedStyle(h).backgroundImage+' 68.9% 26.5%/501% 444% no-repeat';
+          })();
+          </script>'''
+          p = 'app/src/main/assets/index.html'
+          s = open(p, encoding='utf-8').read()
+          i = s.rindex('</body>')
+          open(p, 'w', encoding='utf-8').write(s[:i] + extra + s[i:])
+          V11
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: myra-v11-apk, path: app/build/outputs/apk/debug/app-debug.apk}
